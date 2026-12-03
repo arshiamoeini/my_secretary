@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>منشی مجازی دفتر مدرسه</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>🏫 منشی مجازی دفتر مدرسه</h1>
+    <div id="badges">
+      <span id="badge-brain" class="badge pending">در حال اتصال…</span>
+      <span id="badge-phone" class="badge pending">—</span>
+    </div>
+  </header>
+
+  <main>
+    <section id="chat-panel" class="panel">
+      <h2>گفت‌وگو با منشی</h2>
+      <div id="chat-log" aria-live="polite"></div>
+      <form id="chat-form">
+        <input id="chat-input" type="text" placeholder="مثلاً: پیام بگیر: علی امروز غیبت داشت" autocomplete="off">
+        <button type="submit" id="chat-send">بفرست</button>
+      </form>
+    </section>
+
+    <section id="phone-panel" class="panel">
+      <h2>پنل تلفن</h2>
+
+      <div id="readiness" class="muted">چک‌لیست آمادگی هنوز گرفته نشده است. <button id="btn-readiness" type="button">بررسی</button></div>
+
+      <div class="call-state">
+        وضعیت تماس: <strong id="call-state">—</strong>
+        <button id="btn-status" type="button">به‌روزرسانی</button>
+      </div>
+
+      <form id="dial-form" class="stack">
+        <input id="dial-number" placeholder="شماره، مثل 09121234567" autocomplete="off">
+        <input id="dial-greeting" placeholder="سلامِ اول تماس (اختیاری)" autocomplete="off">
+        <label class="check"><input type="checkbox" id="dial-dryrun" checked> فقط بررسی (بدون شماره‌گیری)</label>
+        <button type="submit" id="btn-dial">شماره‌گیری</button>
+      </form>
+
+      <div class="phone-actions stack">
+        <div class="row">
+          <input id="say-text" placeholder="متن برای گفتن در تماس (بگو)" autocomplete="off">
+          <button id="btn-say" type="button">بگو</button>
+        </div>
+        <div class="row">
+          <button id="btn-listen" type="button">گوش بده (نوبت گوینده)</button>
+          <button id="btn-hangup" type="button" class="danger">قطع تماس</button>
+        </div>
+      </div>
+
+      <h3>ترنسکریپت تماس</h3>
+      <pre id="transcript" dir="auto">—</pre>
+
+      <h3>دفترچهٔ تماس‌ها</h3>
+      <pre id="call-log" dir="auto">—</pre>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

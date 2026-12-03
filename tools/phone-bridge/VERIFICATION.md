@@ -119,6 +119,38 @@ All spend below was logged before running; total this session **≈ $0.0324**.
 
 Spend this session: voice-loop **$0.0135** + brain probe **≈$0.0189** = **≈$0.0324** (estimates from token math; Aval has no balance API). Remaining ≈ **$0.14**.
 
+## Update — 2026-12-02 (fifth session): phone attached, L1 PASS, acoustic route chosen, dial gate approved
+
+Owner connected a **Poco X3 Pro (M2102J20SG, vayu_global)** over USB debugging and
+asked to set up real calling. Earlier failed rows stand; what moved today:
+
+| Area | Result | Evidence (masked) |
+| --- | --- | --- |
+| L1 adb | **PASS (first time)** | `adb devices` → `1e15***e device`; `devices --json` → `state: CONNECTED`, battery 30, operator `Irancell,IR-MCI` |
+| L2 route | **PASS (acoustic, owner-chosen)** | No Bluetooth on this PC (re-checked `Get-PnpDevice -Class Bluetooth` → empty), no USB sound card. Owner chose the **speakerphone acoustic route**: phone on speaker next to the onboard `Microphone/Speakers (2- High Definition Audio Device)`, which MCI already uses. Not a wired/HFP link — quality unproven until L5 |
+| L3 tts | **PASS on PC route** | `selftest --seconds 5` with pinned config: `tts OK aval/onwK4e9ZLuTAKqWW03F9 (fa-IR)`, `play OK 4.9s through mci` |
+| L4 capture | **PASS on PC route (acoustic echo caveat)** | `record OK 5.0s via mci, RMS 0.0069` (> 0.004), `heard: true`. This is speakers→room→mic, **not** phone audio; trap 6 applies — L5 remains the only proof |
+| Screen-on guard | **APPLIED** | `adb shell svc power stayon usb` → `mStayOn=true`, `mWakefulness=Awake` (trap 7: background dial blocked with screen off). Reversible: `svc power stayon false` |
+| Dial gate | **ON by explicit owner approval** | `phone.config.json`: `allow_dial: true`, allowlist `0913***1972` (owner's handset, chosen for the supervised L5 test) + `09377000000`; `max_calls: 2` unchanged |
+| Readiness | **ALL 8 CHECKS OK** | `mode: live`, `ready to dial: yes`, `ready to talk: yes`; `normalize "09133061972"` → `+989133061972` (mobile) |
+| L5 call | **PENDING — supervised test next** | needs owner holding the far end, phone on speakerphone near the PC mic/speakers |
+
+Spend this session: one `selftest` TTS+STT round-trip (≈ $0.003, estimate from the
+pinned rates; Aval has no balance API). Remaining balance unknown, last known ≈ $0.14.
+
+Commands:
+
+```powershell
+adb devices
+node src\cli.mjs devices --json
+node src\cli.mjs audio --json
+node src\cli.mjs readiness --json          # with PHONE_CONFIG=...\phone.config.json
+node src\cli.mjs selftest --seconds 5 --json   # PHONE_KEEP_AUDIO=1
+adb -s 1e15a99e shell svc power stayon usb
+node src\cli.mjs normalize "09133061972"
+node src\cli.mjs readiness                 # → live / yes / yes, approval OK
+```
+
 ## Exact commands used for this baseline
 
 ```powershell

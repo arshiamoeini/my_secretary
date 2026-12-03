@@ -107,10 +107,11 @@ export async function run({ sandbox, prompt, runDir, timeoutMs = 300000 }) {
   };
 
   const up = await waitPort(port, Math.min(120000, timeoutMs));
+  const setupMs = Date.now() - started;
   if (!up) {
     kill();
     return {
-      ok: false, exitCode: -1, durationMs: Date.now() - started, usage: null, steps: null,
+      ok: false, exitCode: -1, durationMs: Date.now() - started, setupMs, usage: null, steps: null,
       text: "", humanEvents: [], error: "server did not start",
       raw: { stdoutTail: stdout.slice(-3000), stderrTail: stderr.slice(-3000) },
     };
@@ -163,6 +164,7 @@ export async function run({ sandbox, prompt, runDir, timeoutMs = 300000 }) {
     ok: !!body,
     exitCode: body ? 0 : (httpStatus || -1),
     durationMs,
+    setupMs,
     usage,
     steps,
     toolFailures: null,

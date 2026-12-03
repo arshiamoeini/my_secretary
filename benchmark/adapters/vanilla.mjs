@@ -329,6 +329,9 @@ export async function run({ sandbox, prompt, runDir, timeoutMs = 300000 }) {
     { role: "system", content: SYSTEM },
     { role: "user", content: prompt },
   ];
+  // In-process control: no spawn or server wait, so this is only the module and
+  // prompt setup that happens before the first model call.
+  const setupMs = Date.now() - started;
 
   const turn = await reactTurn({ sandbox, messages, deadline: started + timeoutMs, usage, transcript });
   fs.writeFileSync(path.join(runDir, "transcript.json"), JSON.stringify(transcript, null, 2));
@@ -336,6 +339,7 @@ export async function run({ sandbox, prompt, runDir, timeoutMs = 300000 }) {
     ok: !turn.error,
     exitCode: turn.error ? 1 : 0,
     durationMs: Date.now() - started,
+    setupMs,
     usage,
     steps: turn.steps,
     text: turn.answer,

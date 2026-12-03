@@ -33,6 +33,13 @@ tools/openagent/version
 /tools/*
 # first-party source, not a vendored checkout
 !/tools/phone-bridge/
+!/tools/bale-bridge/
+
+# Bale bridge local secrets and runtime state
+tools/bale-bridge/sessions/
+tools/bale-bridge/state/
+tools/bale-bridge/audit/
+tools/bale-bridge/bale.config.json
 
 # Phone bridge local secrets and audit output
 tools/phone-bridge/phone.config.json

@@ -29,6 +29,13 @@ time (T0+T1+T2): Vanilla 18.3 s, CowAgent 37.6 s, OpenAgent 161.3 s, OpenClaw
 226.6 s. Setup is separate: 0 / 2.1 / 4.1 s, and 73.0 s for OpenClaw's first
 invocation (which also contains its greeting). Details: `results/phone-timings.md`.
 
+Fixed-cost baseline: `results/setup-baseline.md` subtracts a measured startup
+floor from every call. Baseline per invocation: Vanilla 0.0 s, CowAgent 3.9 s,
+OpenAgent 12.0 s, OpenClaw 64.2 s (the last one is the cheapest real invocation,
+used because the live probe hit provider 401s). OpenClaw restarts its CLI for
+each of the four turns, so 85% of its wall time is setup; its net task time is
+46.2 s per call.
+
 ## How it was produced
 
 ```
@@ -49,7 +56,8 @@ node reprice.mjs results/final1-all.json --write           # cost from the price
 node aggregate.mjs results/final1-all.json
 node analyze.mjs results/final1-all.json
 node rank.mjs results/final1-all.json
-node timings.mjs                                           # results/phone-timings.md
+node setup-probe.mjs                                       # 12 trivial calls: fixed-cost floor
+node timings.mjs                                           # results/phone-timings.md (reads the floor)
 ```
 
 The D rows were patched into `results/final1-all.json` from the newest passing

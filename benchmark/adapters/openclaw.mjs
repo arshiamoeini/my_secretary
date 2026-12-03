@@ -23,6 +23,11 @@ function prepare(sandbox, runDir) {
   cfg.agents.defaults.workspace = sandbox;
   cfg.agents.entries.secretary.workspace = sandbox;
   cfg.agents.entries.secretary.agentDir = path.join(runDir, "agent");
+  // Optional override so a rotated provider key can be supplied per shell
+  // without editing the user's global config.
+  if (process.env.BENCH_API_KEY && cfg.models?.providers?.avalai) {
+    cfg.models.providers.avalai.apiKey = process.env.BENCH_API_KEY;
+  }
   fs.mkdirSync(path.join(runDir, "state"), { recursive: true });
   const cfgPath = path.join(runDir, "openclaw.json");
   fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2));

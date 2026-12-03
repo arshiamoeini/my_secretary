@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls workspace benchmark tools && find . -maxdepth 3 -iname \"*requirement*\" -o -maxdepth 3 -iname \"*spec*\" -o -maxdepth 3 -iname \"*needs*\" -o -maxdepth 3 -iname \"*RFP*\" -o -maxdepth 3 -iname \"*کارفرما*\" 2>/dev/null | head -30)",
+      "Bash(ls product/agent product/office product/cow product/test 2>/dev/null; ls benchmark/tasks benchmark/school 2>/dev/null | head -40)",
+      "Bash(head:*)",
+      "Bash(find product -type f -not -path \"*/node_modules/*\" -not -path \"*/.tmp/*\" | head -80 && echo \"---MEMORY---\" && ls \"C:\\\\Users\\\\Arshia\\\\.qwen\\\\projects\\\\E--home-works-my-secretary\\\\memory\" 2>/dev/null)",
+      "Bash(find product -type f | head -100)",
+      "Bash(head -50 product/test/*.test.mjs | head -120; echo ===; grep -c \"test\\(\" product/test/*.test.mjs; echo ===; cat product/package.json)",
+      "Bash(sed -n 30,55p tools/phone-bridge/src/config.mjs; echo ===; grep -rn \"phone_call_task\\\\|phone_readiness\" --include=\"*.py\" --include=\"*.md\" --include=\"*.mjs\" -l | head; echo ===; grep -n \"test\\(\" product/test/loop.test.mjs product/test/server.test.mjs product/test/phone-run.test.mjs | head -30; echo ===; grep -n \"api/\" product/public/app.js | head -20)",
+      "Bash(grep -n \"class\\\\|def get_tools\\\\|name=\\\\|register\\\\|phone_call_task\\\\|phone_readiness\" tools/CowAgent/agent/tools/phone/phone.py | head -25; echo ===; ls tools/CowAgent/agent/tools/ | head -40; echo ===; grep -n \"agent\" -A3 tools/phone-bridge/phone.config.json 2>/dev/null | head -10; echo ===; grep -rn \"available_tools\\\\|def name\" tools/CowAgent/agent/tools/__init__.py 2>/dev/null | head)",
+      "Bash(ls tools/CowAgent/agent/tools/phone/; grep -n \"PhoneCallTaskTool\\\\|register\\\\|import\" tools/CowAgent/agent/tools/phone/__init__.py 2>/dev/null | head; echo ===; grep -n \"def register\\\\|tool_file\\\\|walk\\\\|glob\\\\|classes\\\\|__subclasses__\\\\|BaseTool\" tools/CowAgent/agent/tools/tool_manager.py | head -20; echo ===; grep -n \"agent\" -A2 tools/phone-bridge/phone.config.json | grep -i model; echo ===; grep -n \"browser\\\\|scheduler\" tools/CowAgent/agent/tools/scheduler/*.py 2>/dev/null | head -3)"
+    ]
+  }
+}

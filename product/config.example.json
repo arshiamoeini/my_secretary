@@ -1,0 +1,32 @@
+{
+  "_note": "این فایل را به product.config.json کپی کنید تا اعمال شود. هر فیلدی که خالی/حذف شود به پیش‌فرض برمی‌گردد؛ متغیرهای محیطی همیشه بر این فایل اولویت دارند (OFFICE_PORT، OFFICE_DIR، OFFICE_MOCK، OFFICE_MODEL، PHONE_SIMULATE، PHONE_SCRIPT، ...).",
+
+  "port": 8787,
+  "office_dir": "",
+  "_office_dir_note": "خالی = پوشهٔ office/ کنار همین فایل‌ها. همهٔ فایل‌خوانی/نوشتن ایجنت داخل همین ریشه محدود می‌شود.",
+
+  "mock": false,
+  "_mock_note": "true = مغز زنده کلاً خاموش و پاسخ‌گر قطعی محلی جای آن می‌نشیند (صفر خرج). اگر کلید Aval پیدا نشود هم خودکار mock می‌شود.",
+
+  "model": "",
+  "_model_note": "خالی = مدل پین‌شدهٔ phone.config.json (agent.model = grok-4-fast-non-reasoning — برندهٔ bench/RESULTS.md).",
+
+  "enable_shell": true,
+  "_shell_note": "همان شکست برندهٔ بنچمارک: حلقهٔ ReAct با run_shell. برای محدودسازی بیشتر false کنید.",
+
+  "max_steps": 30,
+  "timeout_ms": 120000,
+
+  "phone": {
+    "config_path": "",
+    "_config_path_note": "خالی = tools/phone-bridge/phone.config.json (مدل‌های صوتی پین‌شدهٔ bench/voice همین‌جا هستند).",
+    "simulate": true,
+    "_simulate_note": "true = تماس اسکریپت‌شده بدون گوشی و بدون خرج. برای تماس واقعی علاوه بر false کردن این، PHONE_ALLOW_DIAL=1 و allowlist و گوشی متصل لازم است — پل خودش همهٔ دروازه‌ها را نگه می‌دارد.",
+    "dry_run": false,
+    "script": [
+      "سلام، صبح بخیر. دخترم امروز مریض بود و نمی‌تواند بیاید مدرسه.",
+      "ممنون، خدا حافظ."
+    ],
+    "_script_note": "جملات گویندهٔ شبیه‌سازی‌شده؛ phone_listen آن‌ها را به‌ترتیب برمی‌گرداند."
+  }
+}

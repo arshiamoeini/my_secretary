@@ -1,0 +1,1 @@
+- User asked for academy conversation summaries across categories (attendance, term status, payments, full overview)

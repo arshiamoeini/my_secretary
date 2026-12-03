@@ -1,0 +1,14 @@
+{
+  "name": "office-secretary-mvp",
+  "version": "0.1.0",
+  "description": "منشی مجازی دفتر مدرسه — MVP با حلقهٔ Vanilla ReAct و پل تلفنی شبیه‌سازی‌شده",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
