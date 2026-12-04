@@ -8,6 +8,7 @@
 | **موتور تماس** | **حلقهٔ Vanilla ReAct** (`product/agent/loop.mjs` → `product/phone-run.mjs`) | برندهٔ بنچمارک تماس: پاسخ 18.3s؛ `phone_call_task` کل یک تماس را در یک فرایند Node می‌راند |
 | **پل تلفن** | `tools/phone-bridge` | صوت فارسی پین‌شده (TTS `eleven_v4_turbo`، STT `scribe_v2`)، شبیه‌ساز، و همهٔ دروازه‌های ایمنی (allowlist، سقف ساعتی، بودجهٔ $0.15/تماس، `PHONE_ALLOW_DIAL`، announce_ai) |
 | **دامنهٔ آموزشگاه** | **`product/tools/school.mjs` + `product/school-run.mjs`** | منطق قطعی و آزمودنیِ حضورغیاب، ترم/شهریه، برنامهٔ کلاس، صف اطلاع‌رسانی اولیا و محتوای اینستاگرام — مستقل از حافظهٔ مدل، با audit کامل |
+| **پیکربندی دفتر** | **`product/tools/school-admin.mjs` + ابزارهای تابعی `school_contacts` / `school_roster` / `school_schedule`** | function calling برای کارهای تنظیمی: ثبت مخاطبِ مجاز به تماس (تصویر روی allowlist هر دو پل)، حساب دانش‌آموز و ثبت‌نام، ساخت/جابه‌جایی کلاس و ترم. لایهٔ فایل مشترک: `product/tools/office-store.mjs` |
 
 مغز همهٔ لایه‌ها یک مدل پین‌شده است: **`grok-4-fast-non-reasoning`** از Aval.ai (برندهٔ `tools/phone-bridge/bench/RESULTS.md`).
 
@@ -15,6 +16,9 @@
 
 | نیازمندی | پیاده‌سازی |
 |---|---|
+| ثبت مخاطبِ مجاز به تماس (شماره/شناسهٔ بله) | `school_contacts` → `contact-add` — دفترچهٔ `data/contacts/contacts.json` + تصویر روی allowlist دو پل + جدول شناسه‌های skill؛ فقط با `confirmed_by` مالک، با audit در `log/allowlist-changes-<date>.md` |
+| حساب دانش‌آموز (ولی، شماره، مجوز تماس، کلاس) | `school_roster` → `student-add` / `student-update` / `student-enroll` — شناسهٔ خودکار، `classes.json` و ستون `classes` roster همگام |
+| ساخت کلاس و هماهنگی ساعت | `school_schedule` → `class-add` / `class-update` / `set_time` / `remove_class` / `term-add` — رد تداخل معلم/دانش‌آموز و ظرفیت |
 | حضورغیاب هر جلسه (درد اصلی: فراموشی) | `attendance` — یک CSV به جلسه با `session_no` خودکار؛ یادآوری روزانه با scheduler |
 | پایان ترم ۱۳ جلسه‌ای → پیام به ولی | ماشهٔ خودکار هنگام ثبت حضور + `term-check` پشتیبان: صورتحساب شهریه + پیش‌نویس تماس/نامه به ولی |
 | حسابداری/شهریه | `payment` — صورتحساب due/partial/paid، اقساط، مانده‌گیری خودکار، گزارش `log/billing-*` |
@@ -43,12 +47,20 @@ node product/phone-run.mjs --to <Bale user_id> --task "..." --dry-run
 - پاسخ‌گویی تماس ورودی: سرویس `answerer` پل (`BALE_ALLOW_ANSWER=1` + allowlist) سلام فارسی می‌گوید و کنترل را به همان CLI می‌سپارد؛ **مغز گفت‌وگوی ورودی خود ایجنت است** (حلقهٔ listen→say در skill). شروع سرویس فقط با دستور صریح مالک + ثبت تأیید در `log/bale-approvals-<date>.md` دفتر.
 - `phone_readiness` در CowAgent کانال‌آگاه است: با `PHONE_CHANNEL=bale` آمادگی پل بله (session/livekit/ffmpeg/کلید/دروازه‌ها) را گزارش می‌دهد.
 
+## نصب ویندوز (bootstrapper)
+
+برای ماشین تازه، به‌جای نصب‌کنندهٔ سنگین، `installer/` را ببین: `powershell -File installer\setup.ps1`
+مخزن ۲٫۳ مگابایتی را کلون می‌کند، venv کوایجنت را یک‌بار می‌سازد (≈۲۵۰ مگ on-demand؛ مدل‌های صوتی ۵۳۳ مگ **هرگز** دانلود خودکار نمی‌شوند)،
+پیکربندی کاربر را در `%LOCALAPPDATA%\My Secretary` (بدون راز) می‌کارد و **کلید میان‌بُر استارت/دسکتاپ** می‌سازد که
+`installer\launch.mjs console` را اجرا می‌کند = همان `product/cow/launch.mjs` + باز کردن مرورگر روی ۹۸۹۹.
+`My Secretary - Doctor` = چک محیطی. جزئیات و کارهای باقی‌مانده: `installer/README.md` (آزموده در `product/test/installer.test.mjs`).
+
 ## اجرا
 
 ```
 node product/cow/launch.mjs        # محصول اصلی — کنسول CowAgent روی 9899
 node product/server.mjs            # پنل اپراتور تلفن — روی 8787 (اختیاری)
-node --test product/test/          # تست‌های آفلاین (64)
+node --test product/test/          # تست‌های آفلاین (87)
 
 # CLI دامنه (از ریشهٔ مخزن؛ یا از office با ../school-run.mjs):
 node product/school-run.mjs report
@@ -57,6 +69,13 @@ node product/school-run.mjs term-check
 node product/school-run.mjs outreach --json "{\"op\":\"approve\",\"id\":\"NTF-…\"}" --approved-by "نام مالک"
 node product/school-run.mjs outreach --json "{\"op\":\"send\",\"id\":\"NTF-…\"}" --dry-run
 node product/school-run.mjs content --json "{\"topic\":\"ثبت‌نام ترم زمستان\"}" --live
+
+# پیکربندی دفتر (همان کاری که ابزارهای تابعی CowAgent می‌کنند):
+node product/school-run.mjs allowlist-status
+node product/school-run.mjs contact-add --json "{\"name\":\"مهدی رضایی\",\"phone\":\"09131078795\",\"bale_id\":\"1205720339\"}" --confirmed-by "آرشیا"
+node product/school-run.mjs class-add --json "{\"code\":\"CHM-8\",\"name\":\"شیمی هشتم\",\"teacher\":\"خانم نادری\",\"day\":\"سه‌شنبه\",\"start\":\"17:00\",\"end\":\"18:30\",\"capacity\":8}"
+node product/school-run.mjs student-enroll --json "{\"student_id\":\"1004\",\"class\":\"CHM-8\",\"op\":\"add\"}"
+node product/school-run.mjs term-add --json "{\"code\":\"1404-zemestan\",\"name\":\"زمستان ۱۴۰۴\",\"class\":\"CHM-8\",\"sessions\":13,\"tuition\":4800000}"
 
 # CLI پل بله (از office با ../bale-run.mjs؛ skill bale-call از همین استفاده می‌کند):
 node product/bale-run.mjs readiness
@@ -78,23 +97,29 @@ product/
 ├── school-run.mjs            سرویس دامنه — CLI یک‌عملیاتی با خروجی JSON result
 ├── bale-run.mjs              CLI پل بله برای skill دفتر (readiness/dial/say/listen/hangup/status/call-log/contacts)
 ├── agent/                    حلقهٔ Vanilla ReAct + پرسونای فارسی (منشی+مدیر) + پاسخ‌گرهای mock
-├── tools/                    ابزارهای فایل sandbox، نگاشت تلفن، و منطق دامنه (school.mjs)
+├── tools/                    ابزارهای فایل sandbox، نگاشت تلفن، و منطق دامنه
+│   ├── office-store.mjs      لایهٔ مشترک خواندن/نوشتن پرونده‌های دفتر (قرارداد داده + audit)
+│   ├── school.mjs            حضورغیاب، ترم/شهریه، اطلاع‌رسانی، محتوا
+│   ├── school-admin.mjs      پیکربندی: مخاطب/allowlist، دانش‌آموز، کلاس/ترم (تصویر روی دو پل)
+│   ├── phone.mjs / bale.mjs  نگاشت ابزارهای تلفن به پل‌ها
+│   └── files.mjs             sandbox فایل حلقهٔ تلفن
 ├── server.mjs                پنل اپراتور تلفن (8787)
 ├── public/                   UI پنل اپراتور (RTL فارسی)
 ├── office/                   دفتر آموزشگاه = workspace CowAgent
 │   ├── AGENT.md/RULE.md      نقش مدیر + قواعد نوشتن/تأیید/حریم خصوصی
 │   ├── policies/handbook.md  آیین‌نامه (غیبت موجه، هشدار ۳ غیبت، احراز هویت ولی، مهلت ۷ روز)
-│   ├── data/                 roster، schedule/classes، terms (۱۳ جلسه)، attendance، payments، outreach، marketing
-│   ├── skills/school-manager/  گردش‌کارهای CLI + scheduler + اینستاگرام
+│   ├── data/                 roster، schedule/classes، terms (۱۳ جلسه)، attendance، payments، outreach، marketing، contacts (gitignore)
+│   ├── skills/school-manager/  گردش‌کارهای CLI + ابزارهای پیکربندی + scheduler + اینستاگرام
 │   ├── skills/bale-call/       تماس صوتی بله: خروجی با دستور مالک + پاسخ‌گویی ورودی با اجازهٔ صریح
 │   └── scheduler/tasks.json  کارهای زمان‌دار (ذخیرهٔ خود کو)
 ├── cow/data/                 دادهٔ اجرای CowAgent (gitignore)
-└── test/                     تست‌های آفلاین (node:test — 64)
+└── test/                     تست‌های آفلاین (node:test — 87؛ از جمله school-admin.test.mjs)
 ```
 
 تغییرات بدنهٔ CowAgent (fork، خارج از گیت):
 1. ثبت دو ابزار تلفن در `agent/tools/__init__.py` + پکیج `agent/tools/phone/phone.py` (با `tools.phone` قابل خاموشی؛ پیش‌فرض `dry_run=true`). از 2026-12-03 کانال‌آگاه: با `PHONE_CHANNEL=bale` توضیح مقصد = شناسهٔ عددی بله و `phone_readiness` از `product/bale-run.mjs readiness` گزارش می‌گیرد.
-2. `models/openai_compatible_bot.py`: پارامترهای `frequency_penalty`/`presence_penalty` فقط وقتی غیرصفر باشند ارسال می‌شوند — Aval برای grok حتی مقدار ۰ را با **403 permission_denied** رد می‌کند (ریشه‌یابی زنده 2026-12-02). برای بقیهٔ ارائه‌دهندگان بی‌اثر است.
+2. **سه ابزار پیکربندی دفتر** (2026-12-04): پکیج `agent/tools/school_admin/school_admin.py` + همان `__init__.py`. `school_contacts` / `school_roster` / `school_schedule` هرکدام یک `op` می‌گیرند و فقط `node product/school-run.mjs <action> --json …` را اجرا می‌کنند — اعتبارسنجی، دروازه‌ها و audit همه در لایهٔ Node (آزموده در `product/test/school-admin.test.mjs`). با `tools.school_admin.enabled=false` قابل خاموشی؛ مسیرها از `node_path` / `school_run` / `timeout_seconds`. این ابزارها مجوز تماس (allowlist) را با تأیید مالک ثبت می‌کنند و **هیچ‌وقت دروازهٔ dial را باز نمی‌کنند** — نوشتنِ تغییری که `allow_dial`/سقف/بودجه را عوض کند در `school-admin.mjs` رد می‌شود.
+3. `models/openai_compatible_bot.py`: پارامترهای `frequency_penalty`/`presence_penalty` فقط وقتی غیرصفر باشند ارسال می‌شوند — Aval برای grok حتی مقدار ۰ را با **403 permission_denied** رد می‌کند (ریشه‌یابی زنده 2026-12-02). برای بقیهٔ ارائه‌دهندگان بی‌اثر است.
 
 ## حالت‌ها
 

@@ -5,6 +5,7 @@
 
 | مسیر | چیست | قالب |
 |---|---|---|
+| `contacts/contacts.json` | **مخاطبان مجاز به تماس** (منبع حقیقت allowlist) | `{contacts:[{id,name,relationship,phone,bale_id,student_ids,approved_for_calls,approved_by,approved_on,note}]}` — شماره‌های واقعی؛ فایل در گیت نیست (`contacts.example.json` قالب را نشان می‌دهد) |
 | `roster/students.csv` | دانش‌آموزان + ولی + مجوز تماس | `student_id,name,guardian_name,guardian_phone,dob,classes,allow_contact,notes` |
 | `schedule/classes.json` | کلاس‌ها: روز/ساعت، معلم، ظرفیت، دانش‌آموزان، ترم | `{classes:[{code,name,teacher,day,start,end,capacity,students,term}]}` |
 | `terms/terms.json` | ترم‌ها: تعداد جلسه (مثلاً ۱۳)، شهریه، وضعیت | `{terms:[{code,name,class,sessions,tuition,start_date,status}]}` |

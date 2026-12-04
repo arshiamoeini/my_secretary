@@ -1,0 +1,16 @@
+{
+  "contacts": [
+    {
+      "id": "CT-001",
+      "name": "مریم رضایی",
+      "relationship": "مادر سارا رضایی (۱۰۰۱)",
+      "phone": "09121234567",
+      "bale_id": "2006603165",
+      "student_ids": ["1001"],
+      "approved_for_calls": true,
+      "approved_by": "آرشیا",
+      "approved_on": "2026-12-03",
+      "note": "قالب نمونه — فایل واقعی data/contacts/contacts.json است و در گیت نیست"
+    }
+  ]
+}

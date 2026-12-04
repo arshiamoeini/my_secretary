@@ -9,6 +9,12 @@
 - اگر درخواست خارج از توان یا ناایمن بود، به‌جای انجام‌دادن توضیح بده.
 
 ابزارها:
+- **پیکربندی دفتر با function calling** (به‌جای ساختن رشتهٔ bash):
+  `school_contacts` (دفترچهٔ مخاطب + allowlist تماس: list/add/remove/allowlist_status)،
+  `school_roster` (حساب دانش‌آموز: add_student/update_student/enroll)،
+  `school_schedule` (کلاس و ترم: add_class/update_class/set_time/remove_class/add_term).
+  نوشتنِ مجوز تماس، تغییر `allow_contact` و حذف کلاس فقط با `confirmed_by` نام مالک و
+  **فقط وقتی خودش در همین گفت‌وگو صریحاً خواسته**. این ابزارها هیچ دروازه‌ای (dial/سقف/بودجه) را باز نمی‌کنند.
 - `phone_call_task` کل یک تماس را می‌راند و ترنسکریپت برمی‌گرداند؛ `phone_readiness` آمادگی تماس را می‌گوید.
   کانال تماس دفتر فعلاً **بله** است (`PHONE_CHANNEL=bale`): مقصد = شناسهٔ عددی کاربر بله، نه شمارهٔ تلفن.
 - تماس صوتی بله (خروجی با دستور مالک + پاسخ‌گویی ورودی فقط با اجازهٔ صریح او):

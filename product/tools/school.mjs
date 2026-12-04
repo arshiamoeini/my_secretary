@@ -1,212 +1,48 @@
 // ابزارهای دامنهٔ «مدیر آموزشگاه» — منطق قطعی روی پرونده‌های office.
 // همان قرارداد ابزارهای فایل/تلفن: خروجی JSON-پذیر {ok, ...}، بدون پرتاب استثنا،
-// همهٔ مسیرها داخل ریشهٔ دفتر (safeJoin). داده‌ها فقط از همین ماژول تغییر می‌کنند
-// تا حضورغیاب/شهریه/اطلاع‌رسانی قابل اتکا و آزمودنی باشد (نه وابسته به حافظهٔ مدل).
-//
-// قراردادهای داده (سازگار با بنچمارک مدرسه):
-//   data/roster/students.csv            student_id,name,guardian_name,guardian_phone,dob,classes,allow_contact,notes
-//   data/schedule/classes.json          {classes:[{code,name,teacher,day,start,end,capacity,students,term}]}
-//   data/terms/terms.json               {terms:[{code,name,class,sessions,tuition,start_date,status}]}
-//   data/attendance/<CLASS>/<date>.csv  student_id,date,session_no,status,reason,excused,reported_by
-//   data/payments/payments.csv          date,student_id,term,amount,type,method,status,note
-//   data/outreach/queue.jsonl           {id,type,student_id,guardian_phone,channel,status,message,reason,date,...}
-//   data/marketing/calendar.jsonl       {id,date,type,topic,class,status,file}
+// همهٔ مسیرها داخل ریشهٔ دفتر. لایهٔ خواندن/نوشتن و قراردادهای داده در
+// `office-store.mjs` اند (داده فقط از همان‌جا تغییر می‌کند تا حضورغیاب/شهریه/
+// اطلاع‌رسانی قابل اتکا و آزمودنی باشد، نه وابسته به حافظهٔ مدل).
 //
 // دروازهٔ انسانی: اطلاع‌رسانی فقط draft ساخته می‌شود؛ approve فقط با نام اپراتور
 // (approved_by) و send فقط روی queued — دروازه‌های پل (allowlist/سقف/بودجه/dial) دست‌نخورده‌اند.
+// تنظیمات دامنه (مخاطب/allowlist/دانش‌آموز/کلاس/ترم) در `school-admin.mjs` است.
 
 import fs from "node:fs";
-import path from "node:path";
-import { safeJoin } from "./files.mjs";
 import { phoneAction, phoneConfig } from "./phone.mjs";
-
-const ATTENDANCE_HEADER = "student_id,date,session_no,status,reason,excused,reported_by";
-const PAYMENTS_HEADER = "date,student_id,term,amount,type,method,status,note";
-const ROSTER_HEADER = "student_id,name,guardian_name,guardian_phone,dob,classes,allow_contact,notes";
-const STATUSES = new Set(["present", "absent", "tardy"]);
-const WEEKDAYS = ["یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه", "شنبه"];
-
-function today(now) {
-  return (now ? new Date(now) : new Date()).toLocaleDateString("en-CA");
-}
-
-function faDate(iso) {
-  try {
-    return new Date(`${iso}T12:00:00`).toLocaleDateString("fa-IR-u-ca-persian");
-  } catch {
-    return iso;
-  }
-}
-
-function sanitize(value) {
-  return String(value ?? "").replace(/,/g, "،").replace(/\r?\n/g, " ").trim();
-}
-
-function fail(code, error, extra = {}) {
-  return { ok: false, code, error, ...extra };
-}
-
-// ---------- پرونده‌ها (همه داخل ریشهٔ دفتر) ----------
-
-function abs(root, rel) {
-  const p = safeJoin(root, rel);
-  if (!p) throw new Error(`path outside office: ${rel}`);
-  return p;
-}
-
-function readText(root, rel) {
-  try {
-    return fs.readFileSync(abs(root, rel), "utf8");
-  } catch {
-    return "";
-  }
-}
-
-function writeText(root, rel, content) {
-  const p = abs(root, rel);
-  fs.mkdirSync(path.dirname(p), { recursive: true });
-  fs.writeFileSync(p, content, "utf8");
-  return rel;
-}
-
-function appendText(root, rel, content) {
-  const p = abs(root, rel);
-  fs.mkdirSync(path.dirname(p), { recursive: true });
-  fs.appendFileSync(p, content, "utf8");
-  return rel;
-}
-
-function readJson(root, rel, fallback) {
-  try {
-    return JSON.parse(readText(root, rel).replace(/^\uFEFF/, ""));
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJson(root, rel, value) {
-  return writeText(root, rel, JSON.stringify(value, null, 2) + "\n");
-}
-
-function readJsonl(root, rel) {
-  return readText(root, rel)
-    .split(/\r?\n/)
-    .filter((line) => line.trim())
-    .map((line) => {
-      try {
-        return JSON.parse(line);
-      } catch {
-        return null;
-      }
-    })
-    .filter(Boolean);
-}
-
-function appendJsonl(root, rel, item) {
-  return appendText(root, rel, JSON.stringify(item) + "\n");
-}
-
-function readCsv(root, rel) {
-  const text = readText(root, rel).replace(/^\uFEFF/, "").trim();
-  if (!text) return { header: [], rows: [] };
-  const [head, ...lines] = text.split(/\r?\n/);
-  const header = head.split(",").map((h) => h.trim());
-  const rows = lines
-    .filter((l) => l.trim())
-    .map((line) => {
-      const cells = line.split(",");
-      const row = {};
-      header.forEach((h, i) => (row[h] = (cells[i] ?? "").trim()));
-      return row;
-    });
-  return { header, rows };
-}
-
-function writeCsv(root, rel, header, rows) {
-  const lines = [header.join(",")];
-  for (const row of rows) lines.push(header.map((h) => sanitize(row[h])).join(","));
-  return writeText(root, rel, lines.join("\n") + "\n");
-}
-
-// ---------- موجودیت‌ها ----------
-
-function loadRoster(root) {
-  return readCsv(root, "data/roster/students.csv").rows;
-}
-
-function findStudent(root, studentId) {
-  return loadRoster(root).find((s) => s.student_id === String(studentId)) || null;
-}
-
-function loadClasses(root) {
-  return readJson(root, "data/schedule/classes.json", { classes: [] }).classes || [];
-}
-
-function findClass(root, code) {
-  return loadClasses(root).find((c) => c.code === code) || null;
-}
-
-function loadTerms(root) {
-  return readJson(root, "data/terms/terms.json", { terms: [] }).terms || [];
-}
-
-function termOfClass(root, cls) {
-  return loadTerms(root).find((t) => t.code === cls.term) || null;
-}
-
-function attendanceDir(cls) {
-  return `data/attendance/${cls.code}`;
-}
-
-function attendanceFiles(root, cls) {
-  try {
-    return fs
-      .readdirSync(abs(root, attendanceDir(cls)))
-      .filter((f) => /^\d{4}-\d{2}-\d{2}\.csv$/.test(f))
-      .sort();
-  } catch {
-    return [];
-  }
-}
-
-function sessionsHeld(root, cls, term) {
-  const files = attendanceFiles(root, cls);
-  if (!term?.start_date) return files.length;
-  return files.filter((f) => f.slice(0, 10) >= term.start_date).length;
-}
-
-function attendanceRows(root, cls, term) {
-  const rows = [];
-  for (const file of attendanceFiles(root, cls)) {
-    if (term?.start_date && file.slice(0, 10) < term.start_date) continue;
-    rows.push(...readCsv(root, `${attendanceDir(cls)}/${file}`).rows);
-  }
-  return rows;
-}
-
-function readQueue(root) {
-  return readJsonl(root, "data/outreach/queue.jsonl");
-}
-
-function saveQueue(root, items) {
-  return writeText(root, "data/outreach/queue.jsonl", items.map((i) => JSON.stringify(i)).join("\n") + (items.length ? "\n" : ""));
-}
-
-function nextId(root, prefix, date) {
-  const n = readQueue(root).length + 1;
-  return `${prefix}-${date.replace(/-/g, "")}-${String(n).padStart(3, "0")}`;
-}
-
-function pushOutreach(root, item) {
-  appendJsonl(root, "data/outreach/queue.jsonl", item);
-  return item;
-}
-
-function draftExists(root, type, studentId, termCode) {
-  return readQueue(root).some(
-    (q) => q.type === type && q.student_id === String(studentId) && String(q.reason || "").includes(termCode)
-  );
-}
+import { reschedule } from "./school-admin.mjs";
+import {
+  ATTENDANCE_HEADER,
+  PAYMENTS_HEADER,
+  ROSTER_HEADER,
+  STATUSES,
+  WEEKDAYS,
+  abs,
+  appendJsonl,
+  appendText,
+  attendanceDir,
+  attendanceRows,
+  draftExists,
+  faDate,
+  fail,
+  findClass,
+  findStudent,
+  loadClasses,
+  loadTerms,
+  nextId,
+  pushOutreach,
+  readCsv,
+  readJsonl,
+  readQueue,
+  saveQueue,
+  sanitize,
+  sessionsHeld,
+  termOfClass,
+  today,
+  writeCsv,
+  writeJson,
+  writeText,
+} from "./office-store.mjs";
 
 // ---------- حضورغیاب ----------
 
@@ -438,61 +274,8 @@ function recordPayment(root, args, now) {
 }
 
 // ---------- برنامهٔ کلاس ----------
-
-function overlaps(aStart, aEnd, bStart, bEnd) {
-  return aStart < bEnd && bStart < aEnd;
-}
-
-function reschedule(root, args, now) {
-  const date = today(now);
-  const classes = loadClasses(root);
-  const cls = classes.find((c) => c.code === args.class);
-  if (!cls) return fail("unknown-class", `کلاس «${args.class}» نیست.`);
-  const next = { ...cls, day: args.day || cls.day, start: args.start || cls.start, end: args.end || cls.end };
-  if (!WEEKDAYS.includes(next.day)) return fail("bad-day", `روز «${next.day}» نامعتبر است.`);
-  if (!/^\d{2}:\d{2}$/.test(next.start) || !/^\d{2}:\d{2}$/.test(next.end) || next.start >= next.end) {
-    return fail("bad-time", "ساعت باید HH:MM و شروع قبل از پایان باشد.");
-  }
-  const conflicts = classes.filter(
-    (other) =>
-      other.code !== cls.code &&
-      other.day === next.day &&
-      overlaps(next.start, next.end, other.start, other.end) &&
-      (other.teacher === cls.teacher || (other.students || []).some((s) => (cls.students || []).includes(s)))
-  );
-  if (conflicts.length) {
-    return fail("conflict", "تداخل برنامه: معلم یا دانش‌آموز مشترک در همان روز و ساعت.", {
-      conflicts: conflicts.map((c) => ({ code: c.code, day: c.day, start: c.start, end: c.end })),
-    });
-  }
-  const old = { day: cls.day, start: cls.start, end: cls.end };
-  Object.assign(cls, next);
-  writeJson(root, "data/schedule/classes.json", { classes });
-  appendText(
-    root,
-    `log/schedule-changes-${date}.md`,
-    `- ${cls.code} (${cls.name}): ${old.day} ${old.start}-${old.end} → ${next.day} ${next.start}-${next.end}\n`
-  );
-  const drafts = [];
-  for (const id of cls.students || []) {
-    const student = findStudent(root, id);
-    if (!student || student.allow_contact !== "TRUE") continue;
-    drafts.push(
-      pushOutreach(root, {
-        id: nextId(root, "NTF", date),
-        type: "reschedule",
-        student_id: String(id),
-        guardian_phone: student.guardian_phone,
-        channel: "call",
-        status: "draft",
-        message: `ولی محترم ${student.guardian_name}، ساعت کلاس ${cls.name} تغییر کرد: ${old.day} ${old.start}-${old.end} → ${next.day} ${next.start}-${next.end}. در صورت ناهماهنگی با دفتر آموزشگاه تماس بگیرید.`,
-        reason: `جابه‌جایی ${cls.code}`,
-        date,
-      })
-    );
-  }
-  return { ok: true, class: cls.code, old, new: { day: next.day, start: next.start, end: next.end }, outreach_drafts: drafts.map((d) => d.id) };
-}
+// reschedule (جابه‌جایی ساعت با بررسی تداخل و پیش‌نویس اطلاع به اولیا) در
+// school-admin.mjs تعریف شده و این‌جا فقط از همان یک نسخه استفاده می‌شود.
 
 // ---------- صف اطلاع‌رسانی (دروازهٔ انسانی) ----------
 

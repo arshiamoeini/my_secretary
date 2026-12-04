@@ -1,6 +1,6 @@
 ---
 name: school-manager
-description: Manage the school (آموزشگاه) end-to-end — record per-session attendance, auto-close terms (e.g. 13 sessions) with tuition invoices and guardian notification drafts, record payments, reschedule classes without conflicts, run the guardian outreach queue with human approval, draft Instagram content, and schedule nightly checks. Use whenever the user asks about attendance, terms, tuition, class schedules, calling parents, or Instagram content. Run `node ../school-run.mjs <action>` via bash WITHOUT any timeout argument (bash timeout is in SECONDS, max 600; these CLIs finish in seconds).
+description: Manage the school (آموزشگاه) end-to-end — configure who may be called (contacts and call allowlists), student accounts and enrollment, classes and terms (add/reschedule/open a term), record per-session attendance, auto-close terms (e.g. 13 sessions) with tuition invoices and guardian notification drafts, record payments, run the guardian outreach queue with human approval, draft Instagram content, and schedule nightly checks. Use whenever the user asks about attendance, terms, tuition, class schedules, adding a student or class, authorizing a phone number, calling parents, or Instagram content. Run `node ../school-run.mjs <action>` via bash WITHOUT any timeout argument (bash timeout is in SECONDS, max 600; these CLIs finish in seconds) — or prefer the native tools school_contacts / school_roster / school_schedule for configuration.
 ---
 
 # مدیر آموزشگاه
@@ -16,6 +16,41 @@ node ../school-run.mjs <action> --json '<args>'
 **مهم — واحد timeout در ابزار bash «ثانیه» است** (پیش‌فرض ۱۲۰، سقف ۶۰۰). برای این CLIها اصلاً timeout نده یا `timeout=60` بگذار؛ هرگز مقدار میلی‌ثانیه‌ای مثل 120000 نفرست (رد می‌شود). این دستورها در چند ثانیه تمام می‌شوند؛ `run_in_background` لازم نیست.
 
 اکشن‌ها: `report` `attendance` `term-status` `term-check` `payment` `reschedule` `outreach` `content`
+
+## ۰) کارهای پیکربندی — ابزارهای تابعی (به‌جای ساختن رشتهٔ bash)
+
+سه ابزار native داری function calling برای **تنظیمات** دفتر هست؛ آن‌ها را به CLI ترجیح بده:
+
+| ابزار | برای چه | opها |
+|---|---|---|
+| `school_contacts` | چه کسی اجازهٔ تماس دارد (دفترچهٔ مخاطب + allowlist هر دو پل) | `list` `add` `remove` `allowlist_status` |
+| `school_roster` | حساب یک دانش‌آموز | `add_student` `update_student` `enroll` |
+| `school_schedule` | کلاس‌ها و ترم‌ها | `add_class` `update_class` `remove_class` `set_time` `add_term` |
+
+- نوشتن‌ها از همان `school-run.mjs` و `product/tools/school-admin.mjs` می‌گذرد؛ نتیجهٔ JSON
+  (`ok:false` با `code` و `error` فارسی) را دست‌نخورده گزارش کن و دروازه را دور نزن.
+- **`confirmed_by` = نام مالک، فقط وقتی خودش در همین گفت‌وگو صریحاً خواسته.** برای افزودن/لغو
+  مخاطب مجاز، تغییر `allow_contact` و حذف کلاس الزامی است؛ اگر نداری، ابزار رد می‌شود —
+  از مالک بپرس، نه اینکه خودت پر کنی.
+- `contact-add` شماره را نرمال می‌کند (09131078795) و در **هر دو** allowlist (GSM و بله) و جدول
+  شناسه‌ها ثبت می‌کند؛ اگر فقط یکی را می‌خواهی، همان یکی را بده. برای ثبت شخص **بدون** مجوز
+  تماس `contact.for_calls=false`.
+- عضویت در allowlist ≠ اجازهٔ تماس: هر تماس واقعی دستور تازهٔ مالک + دروازهٔ dial اپراتور را
+  می‌خواهد. این ابزارها هیچ‌وقت `allow_dial`/سقف/بودجه را عوض نمی‌کنند (و رد می‌شوند اگر کسی بخواهد).
+- اگر سرویس پاسخ‌گوی بله بالا باشد، allowlist جدید را تا راه‌اندازی مجدد نمی‌بیند
+  (نتیجه‌ها این را در `restart_required` می‌گویند) — به مالک بگو.
+
+همان کارها با CLI (برای اپراتور و تست): `contact-list` `contact-add` `contact-remove`
+`allowlist-status` `student-add` `student-update` `student-enroll` `class-add` `class-update`
+`class-remove` `class-set-time` `term-add` — با گزینهٔ `--confirmed-by "نام مالک"`:
+
+```bash
+node ../school-run.mjs allowlist-status
+node ../school-run.mjs contact-add --json "{\"name\":\"مهدی رضایی\",\"relationship\":\"پدر علی\",\"phone\":\"09131078795\",\"bale_id\":\"1205720339\",\"student_id\":\"1002\"}" --confirmed-by "آرشیا"
+node ../school-run.mjs class-add --json "{\"code\":\"CHM-8\",\"name\":\"شیمی هشتم\",\"teacher\":\"خانم نادری\",\"day\":\"سه‌شنبه\",\"start\":\"17:00\",\"end\":\"18:30\",\"capacity\":8}"
+node ../school-run.mjs student-enroll --json "{\"student_id\":\"1004\",\"class\":\"CHM-8\",\"op\":\"add\"}"
+node ../school-run.mjs term-add --json "{\"code\":\"1404-zemestan\",\"name\":\"زمستان ۱۴۰۴\",\"class\":\"CHM-8\",\"sessions\":13,\"tuition\":4800000}"
+```
 
 ## ۱) گزارش روزانه و وضعیت
 ```bash

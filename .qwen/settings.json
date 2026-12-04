@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node *)",
+      "Bash(more)",
+      "Bash(type *)",
+      "Bash(findstr *)",
+      "Bash(get-content *)",
+      "Bash(powershell *)",
+      "Bash(dir *)",
+      "Bash(\"e:\\home_works\\my_secretary\\tools\\cowagent\\.venv\\scripts\\python.exe\" *)",
+      "Bash(set *)",
+      "Bash(cd *)",
+      "Bash(del *)",
+      "Bash(git *)",
+      "Bash(git diff *)",
+      "Bash(echo *)"
+    ]
+  },
+  "$version": 4
+}

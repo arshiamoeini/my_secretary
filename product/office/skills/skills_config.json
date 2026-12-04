@@ -33,7 +33,7 @@
     },
     "school-manager": {
         "name": "school-manager",
-        "description": "Manage the school (آموزشگاه) end-to-end — record per-session attendance, auto-close terms (e.g. 13 sessions) with tuition invoices and guardian notification drafts, record payments, reschedule classes without conflicts, run the guardian outreach queue with human approval, draft Instagram content, and schedule nightly checks. Use whenever the user asks about attendance, terms, tuition, class schedules, calling parents, or Instagram content. Run `node ../school-run.mjs <action>` via bash WITHOUT any timeout argument (bash timeout is in SECONDS, max 600; these CLIs finish in seconds).",
+        "description": "Manage the school (آموزشگاه) end-to-end — configure who may be called (contacts and call allowlists), student accounts and enrollment, classes and terms (add/reschedule/open a term), record per-session attendance, auto-close terms (e.g. 13 sessions) with tuition invoices and guardian notification drafts, record payments, run the guardian outreach queue with human approval, draft Instagram content, and schedule nightly checks. Use whenever the user asks about attendance, terms, tuition, class schedules, adding a student or class, authorizing a phone number, calling parents, or Instagram content. Run `node ../school-run.mjs <action>` via bash WITHOUT any timeout argument (bash timeout is in SECONDS, max 600; these CLIs finish in seconds) — or prefer the native tools school_contacts / school_roster / school_schedule for configuration.",
         "source": "custom",
         "enabled": true,
         "category": "skill",

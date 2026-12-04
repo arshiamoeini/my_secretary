@@ -45,3 +45,7 @@ tools/bale-bridge/bale.config.json
 tools/phone-bridge/phone.config.json
 tools/phone-bridge/vendor/
 tools/phone-bridge/node_modules/
+
+# Real guardian numbers / Bale ids — projected into the two bridge configs above.
+# Keep the schema visible; keep the people out of git.
+product/office/data/contacts/contacts.json
