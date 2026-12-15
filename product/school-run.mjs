@@ -28,7 +28,7 @@ import { schoolAction } from "./tools/school.mjs";
 import { adminAction, ADMIN_ACTIONS } from "./tools/school-admin.mjs";
 
 const USAGE = `usage: node school-run.mjs <action> [--json '<args>'] [--office <dir>] [--live] [--dry-run] [--approved-by <name>] [--confirmed-by <name>]
-actions: report | attendance | term-status | term-check | payment | reschedule | outreach | content
+actions: report | attendance | attendance-reminder | term-status | term-check | payment | reschedule | outreach | content
 config:  contact-list | contact-add | contact-remove | allowlist-status | student-add | student-update | student-enroll | class-add | class-update | class-remove | class-set-time | term-add`;
 
 function parseArgs(argv) {

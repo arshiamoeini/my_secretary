@@ -1,34 +1,58 @@
 {
   "version": 1,
-  "updated_at": "2026-12-02T17:18:20.974568",
+  "updated_at": "2026-12-15T13:10:22.970615",
   "tasks": {
-    "c6ea8081": {
-      "id": "c6ea8081",
-      "name": "تست گزارش آموزشگاه",
+    "e0a7c1f5": {
+      "id": "e0a7c1f5",
+      "name": "یادآوری حضورغیاب پس از پایان کلاس",
       "agent_id": "default",
       "enabled": true,
-      "created_at": "2026-12-02T17:18:01.122883",
-      "updated_at": "2026-12-02T17:18:20.971038",
+      "created_at": "2026-12-15T12:00:00",
+      "updated_at": "2026-12-15T13:10:22.967310",
       "schedule": {
-        "type": "once",
-        "run_at": "2026-12-02T17:20:01.121703"
+        "type": "cron",
+        "expression": "*/10 10-22 * * *",
+        "timezone": "Asia/Tehran"
       },
       "action": {
         "type": "agent_task",
-        "task_description": "دستور node ../school-run.mjs report را در Bash اجرا کن (بدون پارامتر timeout) و خلاصهٔ گزارش را کوتاه و فارسی بگو",
-        "receiver": "school-sched-1",
+        "task_description": "در Bash با cwd همین پوشهٔ دفتر اجرا کن: node ../school-run.mjs attendance-reminder --json \"{}\" (بدون پارامتر timeout). اگر آرایهٔ reminders خالی بود هیچ پاسخی ننویس (خاموش رد شو؛ پیامی به مالک نرود). اگر پر بود، فیلد message را عیناً و بدون اضافه‌گویی برای مالک بفرست. خودت هرگز attendance ثبت نکن.",
+        "receiver": "school-owner",
+        "receiver_name": "مالک",
+        "is_group": false,
+        "channel_type": "web",
+        "instance_id": "web",
+        "notify_session_id": "school-owner",
+        "origin_session_id": "school-owner",
+        "origin_agent_id": "default",
+        "permission_mode": "workspace-write"
+      },
+      "next_run_at": "2026-12-15T09:50:00+00:00",
+      "last_run_at": "2026-12-15T09:40:16.405883+00:00"
+    },
+    "22900813": {
+      "id": "22900813",
+      "name": "یادآوری تستی",
+      "agent_id": "default",
+      "enabled": true,
+      "created_at": "2026-12-15T13:02:57.428488",
+      "updated_at": "2026-12-15T13:02:57.428488",
+      "schedule": {
+        "type": "once",
+        "run_at": "2026-12-15T14:15:00+00:00",
+        "timezone": "Asia/Tehran"
+      },
+      "action": {
+        "type": "send_message",
+        "content": "این یک یادآوری تستی است - زمان: ۱۴۰۵/۰۹/۲۴ ساعت ۱۷:۴۵",
+        "receiver": "session_e1a4d9f2-09cd-468e-b23d-d5c7019643c7",
         "receiver_name": "用户",
         "is_group": false,
         "channel_type": "web",
         "instance_id": "web",
-        "notify_session_id": "school-sched-1",
-        "origin_session_id": "school-sched-1",
-        "origin_agent_id": "default",
-        "permission_mode": "workspace-write"
+        "notify_session_id": "session_e1a4d9f2-09cd-468e-b23d-d5c7019643c7"
       },
-      "next_run_at": "2026-12-02T17:20:01.121703",
-      "last_run_at": "2026-12-02T17:18:14.130410",
-      "last_manual_run_at": "2026-12-02T17:18:14.130410"
+      "next_run_at": "2026-12-15T14:15:00+00:00"
     }
   }
 }
