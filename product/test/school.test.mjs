@@ -119,6 +119,87 @@ test("attendance: کلاس/دانش‌آموز/وضعیت نامعتبر رد م
   assert.equal(c.code, "bad-status");
 });
 
+test("attendance: ثبت سریع — roll فقط می‌پرسد، absent بقیه را حاضر می‌نویسد و audit می‌دهد", async () => {
+  const env = seed();
+  // roll: فهرست کلاس + پرسش، بدون نوشتن داده
+  const roll = await schoolAction("attendance", { class: "MAT-7", date: "2026-12-05", roll: true }, opts(env));
+  assert.equal(roll.ok, true);
+  assert.equal(roll.roll, true);
+  assert.equal(roll.students.length, 2);
+  assert.ok(roll.prompt.includes("1001"));
+  assert.ok(!fs.existsSync(path.join(env.office, "data/attendance/MAT-7/2026-12-05.csv")));
+  // یک پیام کوتاه: «۱۰۰۲ غایب» (ارقام فارسی) → 1001 حاضر، 1002 غایبِ غیرموجه
+  const quick = await schoolAction("attendance", { class: "MAT-7", date: "2026-12-05", absent: "۱۰۰۲", reason: "بیماری" }, opts(env));
+  assert.equal(quick.ok, true);
+  assert.equal(quick.recorded, 2);
+  assert.equal(quick.session_no, 1);
+  const rows = readCsvRows(env.office, "data/attendance/MAT-7/2026-12-05.csv");
+  const byId = Object.fromEntries(rows.map((x) => [x.student_id, x]));
+  assert.equal(byId["1001"].status, "present");
+  assert.equal(byId["1002"].status, "absent");
+  assert.equal(byId["1002"].reason, "بیماری");
+  assert.equal(byId["1002"].excused, "FALSE");
+  assert.equal(byId["1002"].reported_by, "owner quick");
+  // audit log هر ثبت
+  const logText = fs.readFileSync(path.join(env.office, "log/attendance-2026-12-05.md"), "utf8");
+  assert.ok(logText.includes("کلاس MAT-7 جلسهٔ 1"));
+  // absent:"" یعنی همه حاضر؛ tardy با جداکنندهٔ «و»
+  const allPresent = await schoolAction("attendance", { class: "MAT-7", date: "2026-12-07", absent: "" }, opts(env));
+  assert.equal(allPresent.recorded, 2);
+  await schoolAction("attendance", { class: "MAT-7", date: "2026-12-07", absent: "1001", tardy: "1002", excused: true }, opts(env));
+  const mixRows = Object.fromEntries((await readCsvRows(env.office, "data/attendance/MAT-7/2026-12-07.csv")).map((x) => [x.student_id, x]));
+  assert.equal(mixRows["1001"].status, "absent");
+  assert.equal(mixRows["1001"].excused, "TRUE");
+  assert.equal(mixRows["1002"].status, "tardy");
+  // خطاها: عضو نیست / همزمان غایب و دیر / بدون هیچ ورودی
+  const badId = await schoolAction("attendance", { class: "MAT-7", date: "2026-12-08", absent: ["1003"] }, opts(env));
+  assert.equal(badId.code, "not-enrolled");
+  const both = await schoolAction("attendance", { class: "MAT-7", date: "2026-12-08", absent: "1001", tardy: "1001" }, opts(env));
+  assert.equal(both.code, "conflict-status");
+  const none = await schoolAction("attendance", { class: "MAT-7" }, opts(env));
+  assert.equal(none.code, "empty-records");
+});
+
+test("attendance-reminder: ~۱۰ دقیقه پس از پایان کلاسِ ثبت‌نشده می‌آید، یک‌بار، فقط روز خودش", async () => {
+  const env = seed();
+  // شنبه ۲۰۲۶-۱۲-۰۵ — MAT-7 به ساعت ۱۸:۳۰ تمام می‌شود؛ پنجرهٔ یادآوری ۱۸:۴۰ تا ۱۹:۱۰.
+  const tooEarly = await schoolAction("attendance-reminder", {}, opts(env, { now: "2026-12-05T18:35:00" }));
+  assert.equal(tooEarly.ok, true);
+  assert.equal(tooEarly.reminders.length, 0);
+  const fired = await schoolAction("attendance-reminder", {}, opts(env, { now: "2026-12-05T18:42:00" }));
+  assert.equal(fired.reminders.length, 1);
+  assert.equal(fired.reminders[0].class, "MAT-7");
+  assert.ok(fired.reminders[0].message.includes("ریاضی هفتم"));
+  assert.ok(fired.reminders[0].message.includes("roll"));
+  assert.equal(fired.message, fired.reminders[0].message);
+  // خط log هنگام آتش‌زدن یادآوری نوشته می‌شود.
+  const logLines = fs
+    .readFileSync(path.join(env.office, "log/attendance-reminders.jsonl"), "utf8")
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((l) => JSON.parse(l));
+  assert.equal(logLines.length, 1);
+  assert.equal(logLines[0].class, "MAT-7");
+  assert.equal(logLines[0].date, "2026-12-05");
+  // تیک بعدی همان پنجره: دیگر تکرار نمی‌شود (dedup از همان log).
+  const again = await schoolAction("attendance-reminder", {}, opts(env, { now: "2026-12-05T18:52:00" }));
+  assert.equal(again.reminders.length, 0);
+  // FIZ-10 روز شنبه نیست — حتی بیرون پنجرهٔ MAT-7 یادآوری‌اش نمی‌آید.
+  const wrongDay = await schoolAction("attendance-reminder", {}, opts(env, { now: "2026-12-05T19:42:00" }));
+  assert.equal(wrongDay.reminders.length, 0);
+});
+
+test("attendance-reminder: وقتی حضورغیاب ثبت شده یادآوری نمی‌آید", async () => {
+  const env = seed();
+  const rec = await schoolAction("attendance", { class: "MAT-7", date: "2026-12-05", absent: "" }, opts(env, { now: "2026-12-05T18:38:00" }));
+  assert.equal(rec.ok, true);
+  const r = await schoolAction("attendance-reminder", {}, opts(env, { now: "2026-12-05T18:42:00" }));
+  assert.equal(r.ok, true);
+  assert.equal(r.reminders.length, 0);
+  assert.equal(r.checked, 1); // کلاس کاندید بوده، فقط به‌خاطر ثبت‌شدن رد شده
+  assert.ok(!fs.existsSync(path.join(env.office, "log/attendance-reminders.jsonl")));
+});
+
 test("term-status: شمارش حضور/غیبت و غیبت غیرموجه", async () => {
   const env = seed();
   await recordSessions(env, 2, { student: "1001", status: "present" });

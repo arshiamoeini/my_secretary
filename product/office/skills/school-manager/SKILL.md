@@ -61,6 +61,18 @@ node ../school-run.mjs term-status --json "{\"student_id\":\"1001\"}"
 `report`: کلاس‌های امروز (بر اساس روز هفته)، حضورغیابِ ثبت‌نشدهٔ امروز، پیشرفت ترم‌ها، ماندهٔ شهریه، وضعیت صف اطلاع‌رسانی.
 
 ## ۲) حضورغیاب هر جلسه (مهم‌ترین کار)
+**راه سریع (همیشه این را ترجیح بده):** مالک فقط می‌گوید چه کسانی غایب/دیر بودند. اگر شناسه‌ها را نداری، اول فهرست کلاس را بگیر (چیزی نمی‌نویسد) و همان را یک‌خطی بپرس:
+```bash
+node ../school-run.mjs attendance --json "{\"class\":\"MAT-7\",\"roll\":true}"
+# مالک جواب داد «۱۰۰۲ غایب» یا «همه حاضر»:
+node ../school-run.mjs attendance --json "{\"class\":\"MAT-7\",\"absent\":\"1002\"}"
+node ../school-run.mjs attendance --json "{\"class\":\"MAT-7\",\"absent\":\"\"}"
+node ../school-run.mjs attendance --json "{\"class\":\"MAT-7\",\"absent\":\"1001 و 1002\",\"tardy\":\"1003\",\"reason\":\"بیماری\",\"excused\":true}"
+```
+- در حالت سریع دانش‌آموزانِ فهرست‌نشده خودکار `present` می‌شوند؛ ارقام فارسی پذیرفته می‌شوند؛ `absent:""` یعنی همه حاضر. شناسهٔ غیرعضو → `not-enrolled`.
+- هر ثبت (سریع یا کامل) یک خط audit در `log/attendance-<date>.md` می‌نویسد.
+
+**حالت کامل** (وقتی وضعیت تک‌تک دانش‌آموزان یا منبعِ خبرِ ولی مهم است):
 ```bash
 node ../school-run.mjs attendance --json "{\"class\":\"MAT-7\",\"date\":\"2026-12-05\",\"records\":[{\"student_id\":\"1001\",\"status\":\"present\"},{\"student_id\":\"1002\",\"status\":\"absent\",\"reason\":\"بیماری\",\"excused\":true,\"reported_by\":\"guardian phone\"}]}"
 ```

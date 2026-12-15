@@ -46,29 +46,105 @@ import {
 
 // ---------- حضورغیاب ----------
 
+const FA_DIGITS = /[۰-۹٠-٩]/g;
+
+function normalizeFaDigits(text) {
+  return String(text).replace(FA_DIGITS, (d) => {
+    const c = d.charCodeAt(0);
+    return String(c >= 0x06f0 ? c - 0x06f0 : c - 0x0660);
+  });
+}
+
+// فهرست کوتاه شناسه از پاسخ مالک: «۱۰۰۲», "1001، 1003", ["1002"], "" (همه حاضر).
+// null یعنی کلید اصلاً داده نشده؛ [] یعنی فهرست صریحِ خالی.
+function parseIdList(value) {
+  if (value === undefined || value === null) return null;
+  if (Array.isArray(value)) {
+    return value.map((v) => normalizeFaDigits(v).trim()).filter(Boolean);
+  }
+  const text = normalizeFaDigits(value).trim();
+  if (!text) return [];
+  return text.split(/[،,;、\s]+|\s*و\s*/).map((t) => t.trim()).filter(Boolean);
+}
+
+function attendanceRoll(root, cls, date) {
+  const students = (cls.students || []).map((raw) => {
+    const id = String(raw);
+    const s = findStudent(root, id);
+    return { student_id: id, name: s?.name || "" };
+  });
+  return {
+    ok: true,
+    roll: true,
+    class: cls.code,
+    date,
+    students,
+    prompt:
+      `حضورغیاب ${cls.name} در ${date}: ` +
+      `${students.map((st) => `${st.name || "بدون نام"} (${st.student_id})`).join("، ")}. ` +
+      "فقط بگویید چه کسانی غایب یا دیر بودند (مثلاً «۱۰۰۲ غایب»)؛ «همه حاضر» هم کافی است.",
+  };
+}
+
 function recordAttendance(root, args, now) {
   const cls = findClass(root, args.class);
   if (!cls) return fail("unknown-class", `کلاس «${args.class}» در data/schedule/classes.json نیست.`);
-  const records = Array.isArray(args.records) ? args.records : [];
-  if (!records.length) return fail("empty-records", "فهرست حضورغیاب خالی است.");
   const date = args.date || today(now);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail("bad-date", "تاریخ باید YYYY-MM-DD باشد.");
 
   const enrolled = new Set((cls.students || []).map(String));
+
+  // گام یک: پرسش فهرست کلاس (بدون نوشتن چیزی) تا مالک فقط غایبان را جواب دهد.
+  if (args.roll) return attendanceRoll(root, cls, date);
+
+  const records = Array.isArray(args.records) ? args.records : [];
   const clean = [];
-  for (const r of records) {
-    const id = String(r.student_id ?? "");
-    if (!enrolled.has(id)) return fail("not-enrolled", `دانش‌آموز ${id} در کلاس ${cls.code} ثبت‌نام نشده است.`);
-    const status = String(r.status || "");
-    if (!STATUSES.has(status)) return fail("bad-status", `وضعیت «${status}» نامعتبر است (present|absent|tardy).`);
-    clean.push({
-      student_id: id,
-      date,
-      status,
-      reason: sanitize(r.reason),
-      excused: status === "present" ? "" : r.excused === true || String(r.excused).toUpperCase() === "TRUE" ? "TRUE" : "FALSE",
-      reported_by: sanitize(r.reported_by || "front-office"),
-    });
+  if (records.length) {
+    for (const r of records) {
+      const id = String(r.student_id ?? "");
+      if (!enrolled.has(id)) return fail("not-enrolled", `دانش‌آموز ${id} در کلاس ${cls.code} ثبت‌نام نشده است.`);
+      const status = String(r.status || "");
+      if (!STATUSES.has(status)) return fail("bad-status", `وضعیت «${status}» نامعتبر است (present|absent|tardy).`);
+      clean.push({
+        student_id: id,
+        date,
+        status,
+        reason: sanitize(r.reason),
+        excused: status === "present" ? "" : r.excused === true || String(r.excused).toUpperCase() === "TRUE" ? "TRUE" : "FALSE",
+        reported_by: sanitize(r.reported_by || "front-office"),
+      });
+    }
+  } else {
+    // گام دو: ثبت سریع — فقط فهرست غایبان/دیروقت‌ها؛ بقیه حاضر حساب می‌شوند.
+    const absent = parseIdList(args.absent);
+    const tardy = parseIdList(args.tardy);
+    if (absent === null && tardy === null) {
+      return fail(
+        "empty-records",
+        'فهرست حضورغیاب خالی است — یا records بدهید یا absent/tardy (مثلاً {"class":"MAT-7","absent":"1002"}؛ برای فهرست کلاس roll:true).'
+      );
+    }
+    const absentSet = new Set(absent || []);
+    const tardySet = new Set(tardy || []);
+    for (const id of [...absentSet, ...tardySet]) {
+      if (!enrolled.has(id)) return fail("not-enrolled", `دانش‌آموز ${id} در کلاس ${cls.code} ثبت‌نام نشده است.`);
+    }
+    const conflicting = [...absentSet].filter((id) => tardySet.has(id));
+    if (conflicting.length) return fail("conflict-status", `دانش‌آموز ${conflicting.join("، ")} هم غایب و هم دیر نیست — یکی را انتخاب کنید.`);
+    const reason = sanitize(args.reason);
+    const excused = args.excused === true || String(args.excused).toUpperCase() === "TRUE" ? "TRUE" : "FALSE";
+    const reportedBy = sanitize(args.reported_by || "owner quick");
+    for (const id of enrolled) {
+      const status = absentSet.has(id) ? "absent" : tardySet.has(id) ? "tardy" : "present";
+      clean.push({
+        student_id: id,
+        date,
+        status,
+        reason: status === "present" ? "" : reason,
+        excused: status === "present" ? "" : excused,
+        reported_by: reportedBy,
+      });
+    }
   }
 
   const rel = `${attendanceDir(cls)}/${date}.csv`;
@@ -123,6 +199,61 @@ function recordAttendance(root, args, now) {
     result.term_close = termCheck(root, { class: cls.code, date }, now);
   }
   return result;
+}
+
+// ---------- یادآوری حضورغیاب پس از پایان کلاس ----------
+
+function parseHM(value) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(normalizeFaDigits(String(value ?? "")).trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  return h < 24 && min < 60 ? h * 60 + min : null;
+}
+
+// یادآوری داخل-اپ برای مالک: ~after دقیقه پس از پایان هر کلاسِ همان روز،
+// فقط اگر حضورغیاب آن تاریخ ثبت نشده باشد. هر (کلاس، تاریخ) یک بار یادآوری
+// می‌شود؛ خط log در log/attendance-reminders.jsonl هم یادداشت آتش است و هم
+// جلوی تکرار را در تیک‌های بعدی scheduler می‌گیرد. مصرف‌کننده: تسک agent_task
+// در scheduler/tasks.json (پاسخ خالی ایجنت = سکوت، چیزی برای مالک نمی‌رود).
+function attendanceReminder(root, args, now) {
+  const at = now ? new Date(now) : new Date();
+  const date = today(now);
+  const day = WEEKDAYS[new Date(`${date}T12:00:00`).getDay()];
+  const after = Number(args.after_minutes) > 0 ? Number(args.after_minutes) : 10;
+  const windowMin = Number(args.window_minutes) > 0 ? Number(args.window_minutes) : 30;
+  const minutesNow = at.getHours() * 60 + at.getMinutes();
+  const firedLog = readJsonl(root, "log/attendance-reminders.jsonl");
+  const reminders = [];
+  let checked = 0;
+  for (const cls of loadClasses(root)) {
+    if (cls.day !== day) continue;
+    const endMin = parseHM(cls.end);
+    if (endMin === null) continue;
+    if (minutesNow < endMin + after || minutesNow >= endMin + after + windowMin) continue;
+    checked += 1;
+    if (fs.existsSync(abs(root, `${attendanceDir(cls)}/${date}.csv`))) continue;
+    if (firedLog.some((f) => f.class === cls.code && f.date === date)) continue;
+    const message =
+      `یادآوری حضورغیاب: کلاس «${cls.name}» (${cls.code}) ساعت ${cls.end} تمام شده و ` +
+      `حضورغیاب ${faDate(date)} هنوز ثبت نشده. برای ثبت سریع فقط غایبان/دیررس‌ها را بگویید ` +
+      `(مثلاً «۱۰۰۲ غایب»)؛ برای دیدن فهرست کلاس: attendance با "roll":true.`;
+    reminders.push({ class: cls.code, name: cls.name, end: cls.end, message });
+    appendJsonl(root, "log/attendance-reminders.jsonl", {
+      date,
+      class: cls.code,
+      fired_at: at.toISOString(),
+      message,
+    });
+  }
+  return {
+    ok: true,
+    date,
+    day,
+    checked,
+    reminders,
+    message: reminders.map((r) => r.message).join("\n"),
+  };
 }
 
 // ---------- ترم و صورتحساب ----------
@@ -472,7 +603,7 @@ function report(root, now) {
 
 // ---------- dispatch (قرارداد phoneAction) ----------
 
-const ACTIONS = new Set(["report", "attendance", "term-status", "term-check", "payment", "reschedule", "outreach", "content"]);
+const ACTIONS = new Set(["report", "attendance", "attendance-reminder", "term-status", "term-check", "payment", "reschedule", "outreach", "content"]);
 
 /**
  * اجرای یک عملیات دامنه. opts: {root, phoneCfg, phoneDeps, callModel, now}.
@@ -489,6 +620,8 @@ export async function schoolAction(action, args = {}, opts = {}) {
         return report(root, now);
       case "attendance":
         return recordAttendance(root, args, now);
+      case "attendance-reminder":
+        return attendanceReminder(root, args, now);
       case "term-status":
         return termStatus(root, args);
       case "term-check":

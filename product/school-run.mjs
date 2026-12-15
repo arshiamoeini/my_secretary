@@ -2,6 +2,9 @@
 //
 //   node school-run.mjs report
 //   node school-run.mjs attendance --json "{\"class\":\"MAT-7\",\"records\":[{\"student_id\":\"1001\",\"status\":\"present\"}]}"
+//   # ثبت سریع (یک پیام کوتاه): فهرست غایبان/دیروقت‌ها، بقیه خودکار حاضر —
+//   node school-run.mjs attendance --json "{\"class\":\"MAT-7\",\"absent\":\"1002\",\"reason\":\"بیماری\"}"
+//   node school-run.mjs attendance --json "{\"class\":\"MAT-7\",\"roll\":true}"   # فهرست کلاس + پرسش، بدون نوشتن
 //   node school-run.mjs term-check
 //   node school-run.mjs outreach --json "{\"op\":\"approve\",\"id\":\"NTF-…\"}" --approved-by "مالک"
 //   node school-run.mjs outreach --json "{\"op\":\"send\",\"id\":\"NTF-…\"}" [--dry-run]
