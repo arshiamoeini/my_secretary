@@ -17,6 +17,11 @@ benchmark/results/
 # Session and runtime state
 .tmp/
 
+# Installer build output
+installer/dist/
+# Default Aval key injected into built exes (school builds only; never commit)
+installer/aval-default.key
+
 # Tool runtime output
 tools/openagent/audit/
 tools/openagent/files/

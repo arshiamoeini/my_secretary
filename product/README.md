@@ -49,8 +49,9 @@ node product/phone-run.mjs --to <Bale user_id> --task "..." --dry-run
 
 ## نصب ویندوز (bootstrapper)
 
-برای ماشین تازه، به‌جای نصب‌کنندهٔ سنگین، `installer/` را ببین: `powershell -File installer\setup.ps1`
-مخزن ۲٫۳ مگابایتی را کلون می‌کند، venv کوایجنت را یک‌بار می‌سازد (≈۲۵۰ مگ on-demand؛ مدل‌های صوتی ۵۳۳ مگ **هرگز** دانلود خودکار نمی‌شوند)،
+برای ماشین تازه، به‌جای نصب‌کنندهٔ سنگین، `installer/` را ببین: `powershell -File installer\build-exe.ps1 -IncludeUntracked -IncludeCowAgent`
+یک **`MySecretary-Setup-x64.exe` تک‌فایلی ≈۴٫۵ مگابایتی** می‌سازد (کد اپ + منبع CowAgent، بدون venv/مدل/کلید) که روی مقصد فقط دابل‌کلیک می‌شود؛
+یا مستقیم `setup.ps1`. مخزن ۲٫۳ مگابایتی کلون/استخراج می‌شود، venv کوایجنت یک‌بار ساخته می‌شود (≈۲۵۰ مگ on-demand؛ مدل‌های صوتی ۵۳۳ مگ **هرگز** دانلود خودکار نمی‌شوند)،
 پیکربندی کاربر را در `%LOCALAPPDATA%\My Secretary` (بدون راز) می‌کارد و **کلید میان‌بُر استارت/دسکتاپ** می‌سازد که
 `installer\launch.mjs console` را اجرا می‌کند = همان `product/cow/launch.mjs` + باز کردن مرورگر روی ۹۸۹۹.
 `My Secretary - Doctor` = چک محیطی. جزئیات و کارهای باقی‌مانده: `installer/README.md` (آزموده در `product/test/installer.test.mjs`).

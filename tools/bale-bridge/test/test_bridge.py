@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import struct
 import sys
 import tempfile
 import time
@@ -11,9 +12,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from bale_bridge.audio import FRAME_SAMPLES, pcm_to_wav, split_frames, wav_seconds
+from bale_bridge.audio import FRAME_SAMPLES, SAMPLE_RATE, pcm_to_wav, split_frames, wav_seconds
 from bale_bridge.call import answer_gates, dial_gates, incoming_from_update, write_audit
 from bale_bridge.config import Config, load_config, resolve_aval_key
+from bale_bridge.recorder import CallRecorder
 
 
 class AudioHelpers(unittest.TestCase):
@@ -143,6 +145,71 @@ class IncomingParsing(unittest.TestCase):
         self.assertIsNone(incoming_from_update("callReceived", {"callId": 5, "participants": [{"type": 1, "id": self.MY}]}, self.MY))
 
 
+class Recorder(unittest.TestCase):
+    def _pcm(self, count: int, value: int) -> bytes:
+        return b"".join(struct.pack("<h", value) for _ in range(count))
+
+    def test_stereo_merge_layout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rec = CallRecorder(Path(tmp), 555, "1205720339")
+            rec.add_local(self._pcm(4800, 1000))   # ۱۰۰ms چپ
+            rec.add_remote(self._pcm(2400, 2000))  # ۵۰ms راست (با سکوت پر می‌شود)
+            info = rec.finalize()
+            self.assertIsNotNone(info)
+            wav = Path(info["path"]).read_bytes()
+            self.assertEqual(wav[:4], b"RIFF")
+            self.assertEqual(wav[8:12], b"WAVE")
+            channels = struct.unpack_from("<H", wav, 22)[0]
+            rate = struct.unpack_from("<I", wav, 24)[0]
+            byte_rate = struct.unpack_from("<I", wav, 28)[0]
+            data_len = struct.unpack_from("<I", wav, 40)[0]
+            self.assertEqual((channels, rate, byte_rate), (2, SAMPLE_RATE, SAMPLE_RATE * 4))
+            self.assertEqual(len(wav), 44 + data_len)
+            self.assertAlmostEqual(data_len / byte_rate, 0.1, places=3)
+            self.assertAlmostEqual(info["seconds"], 0.1, places=2)
+            # نمونهٔ اول: (L=1000, R=2000)؛ نمونهٔ ۲۴۰۰ام: (L=1000, R=0)
+            self.assertEqual(struct.unpack_from("<hh", wav, 44), (1000, 2000))
+            self.assertEqual(struct.unpack_from("<hh", wav, 44 + 2400 * 4), (1000, 0))
+            # فایل‌های raw پاک شده‌اند
+            self.assertEqual(sorted(p.name for p in Path(tmp).iterdir()), [Path(info["path"]).name])
+
+    def test_multiple_chunks_interleave_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rec = CallRecorder(Path(tmp), 1, "x")
+            rec.add_local(self._pcm(4800, 11) + self._pcm(100, 12))
+            rec.add_remote(self._pcm(4800, 21) + self._pcm(100, 22))
+            info = rec.finalize()
+            wav = Path(info["path"]).read_bytes()
+            self.assertEqual(struct.unpack_from("<hh", wav, 44), (11, 21))
+            self.assertEqual(struct.unpack_from("<hh", wav, 44 + 4800 * 4), (12, 22))
+
+    def test_cap_stops_growth(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rec = CallRecorder(Path(tmp), 1, "x", max_minutes=0.001)  # ~۰٫۰۶ ثانیه
+            for _ in range(20):
+                rec.add_local(self._pcm(4800, 5))
+            self.assertTrue(rec.capped)
+            self.assertEqual(rec._sizes["local"], rec._max_bytes)
+            rec.finalize()  # بستن هندل‌ها تا tmp قابل پاک‌شدن باشد
+
+    def test_silent_call_returns_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rec = CallRecorder(Path(tmp), 1, "x")
+            self.assertIsNone(rec.finalize())
+            self.assertFalse(Path(tmp).exists() and list(Path(tmp).iterdir()))
+            self.assertIsNone(rec.finalize())  # idempotent
+
+    def test_finalize_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rec = CallRecorder(Path(tmp), 1, "x")
+            rec.add_local(self._pcm(480, 1))
+            first = rec.finalize()
+            self.assertIsNotNone(first)
+            self.assertIsNone(rec.finalize())
+            rec.add_local(self._pcm(480, 1))  # بعد از finalize نادیده گرفته می‌شود
+            self.assertEqual(rec._sizes["local"], 960)
+
+
 class ConfigResolution(unittest.TestCase):
     def test_env_wins_over_file(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -163,6 +230,19 @@ class ConfigResolution(unittest.TestCase):
         self.assertEqual(cfg.allowlist, [])
         self.assertEqual(cfg.budget_usd_per_call, 0.15)
         self.assertTrue(cfg.announce_ai)
+        self.assertFalse(cfg.record_calls)
+
+    def test_record_env_override(self):
+        cfg = load_config({"BALE_CONFIG": "/nonexistent/bale.config.json", "BALE_RECORD_CALLS": "1"})
+        self.assertTrue(cfg.record_calls)
+
+    def test_record_file_key(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file = Path(tmp) / "bale.config.json"
+            file.write_text(json.dumps({"record_calls": True, "record_max_minutes": 5}), encoding="utf-8")
+            cfg = load_config({"BALE_CONFIG": str(file)})
+            self.assertTrue(cfg.record_calls)
+            self.assertEqual(cfg.record_max_minutes, 5.0)
 
     def test_redact(self):
         cfg = Config()

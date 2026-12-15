@@ -77,6 +77,7 @@ def cmd_readiness(_args) -> None:
         "allow_dial": cfg.allow_dial,
         "allow_answer": cfg.allow_answer,
         "allowlist_size": len(cfg.allowlist),
+        "record_calls": cfg.record_calls,
         "active_call": read_state(cfg) is not None,
     }
     emit({"ok": all(checks[k] for k in ("session", "livekit", "ffmpeg", "aval_key")), "checks": checks,

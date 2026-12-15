@@ -21,6 +21,7 @@ from bale.rtc import parse_call_wss_url
 from . import aval
 from .audio import FRAME_SAMPLES, SAMPLE_RATE, pcm48k_to_wav16k, split_frames
 from .config import Config
+from .recorder import CallRecorder
 
 BUFFER_KEEP_S = 60.0
 SILENCE_END_S = 1.2
@@ -143,6 +144,8 @@ class CallSession:
         self._buffer: deque[tuple[float, bytes]] = deque()
         self._listen_marker = 0.0
         self._tasks: list[asyncio.Task] = []
+        self.recorder: CallRecorder | None = None
+        self.recording: dict | None = None
 
     async def dial(self, to: str, greeting: str | None = None) -> dict:
         self.to = str(to)
@@ -185,10 +188,15 @@ class CallSession:
         track = rtc.LocalAudioTrack.create_audio_track("bale-bridge", self.source)
         options = rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_MICROPHONE)
         await self.room.local_participant.publish_track(track, options)
+        if self.cfg.record_calls:
+            self.recorder = CallRecorder(self.cfg.record_dir, self.call_id, self.to, self.cfg.record_max_minutes)
         return None
 
     async def _finish_connect(self, greeting: str | None, result: dict) -> dict:
         result = {"ok": True, **result}
+        if self.cfg.record_calls:
+            result["recording"] = bool(self.recorder)
+            result["record_notice"] = "call is being recorded; tell the guardian before sensitive content"
         if greeting:
             said = await self.say(greeting)
             result["greeting"] = {k: v for k, v in said.items() if k != "pcm"}
@@ -221,7 +229,10 @@ class CallSession:
         try:
             async for event in stream:
                 now = time.monotonic()
-                self._buffer.append((now, bytes(event.frame.data)))
+                chunk = bytes(event.frame.data)
+                self._buffer.append((now, chunk))
+                if self.recorder:
+                    self.recorder.add_remote(chunk)
                 cutoff = now - BUFFER_KEEP_S
                 while self._buffer and self._buffer[0][0] < cutoff:
                     self._buffer.popleft()
@@ -237,6 +248,8 @@ class CallSession:
         if not result.get("ok"):
             return result
         pcm = result.pop("pcm")
+        if self.recorder:
+            self.recorder.add_local(pcm)
         self.spent_usd += result.get("usd") or 0.0
         self.turns += 1
         if self.spent_usd > self.cfg.budget_usd_per_call:
@@ -299,7 +312,9 @@ class CallSession:
                 await self.client.discard_call(self.call_id, duration=duration)
             except Exception as error:
                 write_audit(self.cfg, {"ts": time.time(), "event": "discard-failed", "error": self.cfg.redact(str(error))[:200]})
-        write_audit(self.cfg, {
+        if self.recorder:
+            self.recording = self.recorder.finalize()
+        audit = {
             "ts": time.time(),
             "to": self.to,
             "call_id": self.call_id,
@@ -307,12 +322,19 @@ class CallSession:
             "spent_usd": round(self.spent_usd, 6),
             "turns": self.turns,
             "reason": self.end_reason,
-        })
+        }
+        if self.recorder:
+            audit["recording"] = (self.recording or {}).get("path")
+            audit["recorded"] = bool(self.recording)
+        write_audit(self.cfg, audit)
         self._audited = True
-        return {"ok": True, "duration_s": duration, "spent_usd": round(self.spent_usd, 6), "reason": self.end_reason}
+        out = {"ok": True, "duration_s": duration, "spent_usd": round(self.spent_usd, 6), "reason": self.end_reason}
+        if self.recorder:
+            out["recording"] = (self.recording or {}).get("path")
+        return out
 
     def status(self) -> dict:
-        return {
+        out = {
             "ok": True,
             "active": not self.ended,
             "call_id": self.call_id,
@@ -323,3 +345,7 @@ class CallSession:
             "turns": self.turns,
             "end_reason": self.end_reason,
         }
+        if self.recorder:
+            out["recording"] = (self.recording or {}).get("path")
+            out["recording_active"] = not self.ended
+        return out

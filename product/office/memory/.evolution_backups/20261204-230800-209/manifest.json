@@ -1,0 +1,18 @@
+[
+  {
+    "rel": "MEMORY.md",
+    "bak": "0.bak"
+  },
+  {
+    "rel": "AGENT.md",
+    "bak": "1.bak"
+  },
+  {
+    "rel": "skills\\bale-call\\SKILL.md",
+    "bak": "2.bak"
+  },
+  {
+    "rel": "skills\\school-manager\\SKILL.md",
+    "bak": "3.bak"
+  }
+]
